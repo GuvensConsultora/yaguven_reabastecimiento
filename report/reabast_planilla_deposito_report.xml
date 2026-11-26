@@ -23,15 +23,15 @@
                 <t t-call="web.internal_layout">
                     <t t-set="d" t-value="o._yg_planilla_deposito()"/>
                     <style>
-                        .yg-pl { font-size: 10px; }
+                        .yg-pl { font-size: 13px; }
                         .yg-pl table { width: 100%; table-layout: fixed; border-collapse: collapse; }
                         .yg-pl thead { display: table-header-group; }
                         .yg-pl tr { page-break-inside: avoid; }
                         .yg-pl th { background: #eeeeee; border-bottom: 1.5px solid #333; padding: 3px 4px; }
-                        .yg-pl td { border-bottom: 1px solid #bbbbbb; padding: 4px 4px; }
+                        .yg-pl td { border-bottom: 1px solid #bbbbbb; padding: 5px 4px; }
                         .yg-pl .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                         .yg-pl .num { text-align: right; }
-                        .yg-pl .caja { display: inline-block; width: 10px; height: 10px; border: 1px solid #333; }
+                        .yg-pl .caja { display: inline-block; width: 13px; height: 13px; border: 1px solid #333; }
                         .yg-pl .anotar { border-left: 1px solid #bbbbbb; }
                     </style>
                     <div class="page yg-pl">
