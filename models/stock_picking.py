@@ -201,6 +201,34 @@ class StockPicking(models.Model):
         return Markup('<table class="table table-sm table-bordered">%s<tbody>%s</tbody>%s</table>'
                       % (head, body, foot))
 
+    def _yg_planilla_deposito(self):
+        """Datos de la «Planilla de depósito» (pedido de Anael 25/11/2026: la hoja estándar de Odoo
+        entra de a 6 productos por página). Un renglón por producto, ordenado por código (agrupa
+        por marca: el que prepara recorre el depósito de corrido), con la cantidad por sucursal.
+        La «Hoja de recolección» de siempre no se toca.
+
+        Devuelve {'sucursales': [label, ...], 'filas': [{codigo, nombre, total, por_suc{label: qty}}],
+                  'total': qty}.
+        """
+        self.ensure_one()
+        orden_suc, por_prod = {}, {}
+        for mv in self.move_ids.filtered(lambda m: m.state != 'cancel'):
+            prod = mv.product_id
+            fila = por_prod.setdefault(prod.id, {
+                'codigo': prod.default_code or '', 'nombre': prod.name or '',
+                'total': 0.0, 'por_suc': {}})
+            fila['total'] += mv.product_uom_qty
+            for dmv in mv.move_dest_ids.filtered(lambda d: d.state != 'cancel'):
+                label = self._suc_label(dmv.location_dest_id)
+                fila['por_suc'][label] = fila['por_suc'].get(label, 0.0) + dmv.product_uom_qty
+                orden_suc.setdefault(label, len(orden_suc))
+        filas = sorted(por_prod.values(), key=lambda f: (f['codigo'] or '~', f['nombre']))
+        return {
+            'sucursales': sorted(orden_suc, key=orden_suc.get),
+            'filas': filas,
+            'total': sum(f['total'] for f in filas),
+        }
+
     # --- Despachos colgados: días parado (frente C, etapa 1) ---
     # Días que un despacho de reabastecimiento lleva abierto (ni hecho ni cancelado). Alimenta la
     # lista "Despachos colgados" (resaltado por antigüedad) y el aviso automático (etapa 2). No

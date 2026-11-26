@@ -24,6 +24,10 @@
                 <button name="%(action_report_hoja_recoleccion)d" type="action"
                         string="Imprimir hoja"
                         invisible="not yaguven_recoleccion_estado"/>
+                <!-- Planilla de depósito (25/11): renglón por producto, para preparar en el depósito -->
+                <button name="%(action_report_planilla_deposito)d" type="action"
+                        string="Planilla de depósito"
+                        invisible="not yaguven_recoleccion_estado"/>
                 <!-- Lo que quedó esperando stock y Central decide no mandar (p. ej. discontinuado):
                      cancela, ajusta despacho/recepción y avisa a la sucursal (pedido de Anael 06/10) -->
                 <button name="action_yaguven_no_se_envia" type="object"

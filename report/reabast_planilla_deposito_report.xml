@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        «Planilla de depósito» (pedido de Anael 25/11/2026). La hoja estándar de Odoo (Operaciones
+        de picking) entra de a 6 productos por página: nombre partido en 3 líneas, «Desde/A»
+        iguales en todos los renglones y un código de barras por línea. Ésta va de a un renglón por
+        producto, ordenada por código, con casilla para tildar y columna «Preparado» para anotar.
+        Reporte NUEVO: la «Hoja de recolección» (report_hoja_recoleccion) queda como estaba.
+        Sin binding_model_id: sale por su botón en la recolección, no en el Imprimir de todo traslado.
+    -->
+
+    <record id="action_report_planilla_deposito" model="ir.actions.report">
+        <field name="name">Planilla de depósito</field>
+        <field name="model">stock.picking</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">yaguven_reabastecimiento.report_planilla_deposito</field>
+        <field name="print_report_name">'Planilla depósito - %s' % (object.name)</field>
+    </record>
+
+    <template id="report_planilla_deposito">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.internal_layout">
+                    <t t-set="d" t-value="o._yg_planilla_deposito()"/>
+                    <style>
+                        .yg-pl { font-size: 10px; }
+                        .yg-pl table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+                        .yg-pl thead { display: table-header-group; }
+                        .yg-pl tr { page-break-inside: avoid; }
+                        .yg-pl th { background: #eeeeee; border-bottom: 1.5px solid #333; padding: 3px 4px; }
+                        .yg-pl td { border-bottom: 1px solid #bbbbbb; padding: 4px 4px; }
+                        .yg-pl .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                        .yg-pl .num { text-align: right; }
+                        .yg-pl .caja { display: inline-block; width: 10px; height: 10px; border: 1px solid #333; }
+                        .yg-pl .anotar { border-left: 1px solid #bbbbbb; }
+                    </style>
+                    <div class="page yg-pl">
+                        <div class="row mb-2">
+                            <div class="col-7">
+                                <h4 class="mb-1">Planilla de depósito · <span t-field="o.name"/></h4>
+                                <span>Fecha: <span t-field="o.scheduled_date" t-options='{"widget": "date"}'/></span>
+                                <span t-if="o.user_id"> · Preparó: <span t-field="o.user_id"/></span>
+                                <br/>
+                                <span><t t-out="len(d['filas'])"/> productos · <t t-out="o._fmt_qty(d['total'])"/> unidades</span>
+                                <span t-if="d['sucursales']"> · Para: <t t-out="', '.join(d['sucursales'])"/></span>
+                            </div>
+                            <div class="col-5 text-end">
+                                <div t-field="o.name" style="display:flex;justify-content:flex-end;display:-webkit-box;-webkit-box-pack:end;"
+                                     t-options="{'widget': 'barcode', 'width': 600, 'height': 100, 'img_style': 'width:220px;height:40px;'}"/>
+                            </div>
+                        </div>
+                        <t t-set="varias" t-value="len(d['sucursales']) &gt; 1"/>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width:5%;"/>
+                                    <th style="width:14%;">Código</th>
+                                    <th>Producto</th>
+                                    <t t-if="varias">
+                                        <th t-foreach="d['sucursales']" t-as="s" class="num nw" style="width:8%;"><t t-out="s"/></th>
+                                    </t>
+                                    <th class="num" style="width:9%;">Total</th>
+                                    <th class="anotar" style="width:12%;">Preparado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr t-foreach="d['filas']" t-as="f">
+                                    <td><span class="caja"/></td>
+                                    <td class="nw"><t t-out="f['codigo']"/></td>
+                                    <td class="nw"><t t-out="f['nombre']"/></td>
+                                    <t t-if="varias">
+                                        <td t-foreach="d['sucursales']" t-as="s" class="num">
+                                            <t t-if="f['por_suc'].get(s)"><t t-out="o._fmt_qty(f['por_suc'][s])"/></t>
+                                            <t t-else="">—</t>
+                                        </td>
+                                    </t>
+                                    <td class="num"><strong><t t-out="o._fmt_qty(f['total'])"/></strong></td>
+                                    <td class="anotar"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p t-if="not d['filas']" class="text-muted mt-3">Sin productos para preparar.</p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+
+</odoo>
