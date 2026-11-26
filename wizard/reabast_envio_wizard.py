@@ -12,7 +12,12 @@ class ReabastEnvioWizard(models.TransientModel):
     Arma dos traslados encadenados: el ENVÍO (existencias de la que manda → tránsito de la que
     recibe), que valida la que manda, y la RECEPCIÓN (tránsito → existencias de la que recibe),
     con el tipo de Recepción de siempre. El gateo de button_validate no deja validar la recepción
-    hasta que el envío esté hecho. Central no participa: sigue por recolección → despacho.
+    hasta que el envío esté hecho. Central no participa como origen: le manda a las sucursales por
+    recolección → despacho.
+
+    Modo ENVIAR a Central (1.28.0, pedido de Anael 25/11/2026): una sucursal le devuelve mercadería
+    al depósito. Va a un tránsito propio («Tránsito → Central (envíos de sucursal)») y Central la
+    recibe con el tipo «REAB Devolución a Central», en su bandeja de Devoluciones.
     """
     _name = 'yaguven.reabast.envio.wizard'
     _description = 'Enviar mercadería a otra sucursal'
@@ -65,14 +70,29 @@ class ReabastEnvioWizard(models.TransientModel):
             ('yaguven_reabast_paso', '=', 'recepcion'),
             ('warehouse_id', 'in', self.env['stock.picking.type']._yg_sucursales_envio().ids)])
 
-    @api.depends('origen_id')
+    @api.model
+    def _central(self):
+        """(tipo «REAB Devolución a Central», su tránsito), en sudo. Vacíos si falta alguno."""
+        tipo = self.env['stock.picking.type'].sudo().search(
+            [('yaguven_reabast_paso', '=', 'devolucion')], limit=1)
+        transito = self.env.ref('yaguven_reabastecimiento.transito_envios_a_central',
+                                raise_if_not_found=False) or self.env['stock.location']
+        if not tipo or not transito:
+            return self.env['stock.picking.type'], self.env['stock.location']
+        return tipo, transito.sudo()
+
+    @api.depends('origen_id', 'modo')
     def _compute_permitidos(self):
         recep = self._recepciones_envio()
         origenes = self._origenes_del_usuario()
+        _tipo_central, transito_central = self._central()
         for wiz in self:
             otras = recep.filtered(lambda t: t.warehouse_id.id != wiz.origen_id.id)
             wiz.origen_permitido_ids = origenes
-            wiz.destino_permitido_ids = otras.default_location_src_id.ids
+            destinos = otras.default_location_src_id.ids
+            if wiz.modo == 'enviar' and transito_central:
+                destinos = [transito_central.id] + destinos
+            wiz.destino_permitido_ids = destinos
             wiz.pide_a_permitido_ids = otras.warehouse_id.operating_unit_id.ids
 
     def _sale_de_pedido(self):
@@ -103,6 +123,9 @@ class ReabastEnvioWizard(models.TransientModel):
         }
 
     def _tipo_recepcion(self, transito):
+        tipo_central, transito_central = self._central()
+        if transito_central and transito == transito_central:
+            return tipo_central
         recep = self._recepciones_envio().filtered(
             lambda t: t.default_location_src_id == transito)[:1]
         if not recep:
@@ -126,7 +149,7 @@ class ReabastEnvioWizard(models.TransientModel):
         recep_type = self._tipo_recepcion(self.destino_id)      # en sudo
         if recep_type.warehouse_id.id == self.origen_id.id:
             raise UserError(_("La sucursal que recibe tiene que ser otra."))
-        envio = self._armar(self.origen_id, recep_type, lineas)
+        envio = self._armar(self.origen_id, recep_type, lineas, transito=self.destino_id)
         return {
             'type': 'ir.actions.act_window', 'name': _('Envío'),
             'res_model': 'stock.picking', 'res_id': envio.id,
@@ -156,12 +179,14 @@ class ReabastEnvioWizard(models.TransientModel):
                        'next': {'type': 'ir.actions.act_window_close'}},
         }
 
-    def _armar(self, sale_de, recep_type, lineas):
+    def _armar(self, sale_de, recep_type, lineas, transito=None):
         """Envío (existencias de `sale_de` → tránsito del destino) + recepción encadenada.
-        `sale_de` y `recep_type` pueden venir en sudo (almacenes de otra UO): sólo se usan sus ids."""
+        `sale_de` y `recep_type` pueden venir en sudo (almacenes de otra UO): sólo se usan sus ids.
+        `transito`: el elegido en «Va a». Hace falta para Central, cuyo tipo de recepción
+        (Devolución) no trae el tránsito como origen por defecto."""
         env_type = self.env['stock.picking.type']._yg_tipo_envio(sale_de)
         loc_origen = sale_de.lot_stock_id
-        transito = recep_type.default_location_src_id
+        transito = (transito or recep_type.default_location_src_id).sudo()
         loc_destino = recep_type.default_location_dest_id
         destino = recep_type.warehouse_id
         recep_type = recep_type.with_env(self.env)
@@ -206,6 +231,10 @@ class ReabastEnvioWizard(models.TransientModel):
         if envio.location_dest_id != transito:
             envio.do_unreserve()
             envio.location_dest_id = transito
+        # Lo mismo del lado que recibe: O20 recalcula el origen de la cabecera desde el tipo, y el
+        # de Devolución a Central dice «WH/Existencias» (pasó en RDEV00001, 09/10).
+        if recepcion.location_id != transito:
+            recepcion.location_id = transito
         envio.action_assign()
         return envio
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+
+    <!-- «Enviar a otra sucursal» → Central (pedido de Anael, 25/11/2026). Tránsito PROPIO del
+         circuito: el «Tránsito → Central» que ya existe en la base (sept., id 106 en lupa8 testing)
+         tiene traslados abiertos y stock en negativo de otro origen, y no se mezcla con esto. -->
+    <record id="transito_envios_a_central" model="stock.location">
+        <field name="name">Tránsito → Central (envíos de sucursal)</field>
+        <field name="usage">transit</field>
+        <field name="company_id" ref="base.main_company"/>
+    </record>
+
+</odoo>

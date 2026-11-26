@@ -1,6 +1,6 @@
 {
     'name': 'Yagüven - Reabastecimiento Central/Sucursales',
-    'version': '20.0.1.27.0',
+    'version': '20.0.1.28.0',
     'summary': 'Circuito de reabastecimiento con gateo de pasos (recolección → despacho → recepción)',
     'description': """
 Capa operativa del circuito de reabastecimiento Central → Sucursales (y sucursal → sucursal).
@@ -53,6 +53,7 @@ por sucursal con el faltante no despachado.
         'data/reabast_pedido_sequence.xml',
         'data/reabast_config.xml',
         'data/reabast_cron.xml',
+        'data/reabast_transito_central.xml',
         'report/reabast_hoja_report.xml',
         'views/reabast_menus.xml',
         'views/reabast_de_mi_sucursal_views.xml',
